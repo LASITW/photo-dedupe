@@ -100,7 +100,7 @@ def find_duplicates(
 
         for a in candidates:
             a_hash = _phash_obj(a.phash)
-            dist = g_hash - a_hash
+            dist = int(g_hash - a_hash)
             if dist <= threshold:
                 keeper_id = _keeper(a, g, rule=keeper_rule)
                 matches.append({
