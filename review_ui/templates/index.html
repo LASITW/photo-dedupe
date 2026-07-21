@@ -1,0 +1,39 @@
+{% extends "_base.html" %}
+{% block body %}
+<h1>Review duplicate {{ counts.approved + counts.rejected + 1 }} of {{ counts.total }}</h1>
+<p class="progress">{{ counts.approved }} approved &middot; {{ counts.rejected }} rejected &middot; {{ counts.pending }} left</p>
+
+<div class="pair">
+  <figure class="keep">
+    <img src="{{ url_for('image', side='apple', idx=candidate.idx) }}" alt="Apple copy">
+    <figcaption>
+      <div class="label">Keep &mdash; Apple Photos</div>
+      <dl>
+        <div><dt>Resolution:</dt><dd>{{ candidate.apple_resolution }}</dd></div>
+        <div><dt>Date:</dt><dd>{{ candidate.apple_timestamp or "unknown" }}</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+
+  <figure class="delete">
+    <img src="{{ url_for('image', side='google', idx=candidate.idx) }}" alt="Google copy">
+    <figcaption>
+      <div class="label">Delete from Google Photos?</div>
+      <dl>
+        <div><dt>Filename:</dt><dd>{{ candidate.google_filename }}</dd></div>
+        <div><dt>Resolution:</dt><dd>{{ candidate.google_resolution }}</dd></div>
+        <div><dt>Date:</dt><dd>{{ candidate.google_date or "unknown" }}</dd></div>
+        <div><dt>Hamming distance:</dt><dd>{{ candidate.hamming_distance }}</dd></div>
+      </dl>
+    </figcaption>
+  </figure>
+</div>
+
+<form method="post" action="{{ url_for('decide') }}" class="actions">
+  <input type="hidden" name="idx" value="{{ candidate.idx }}">
+  <button type="submit" name="decision" value="approved" class="approve">Delete from Google Photos</button>
+  <button type="submit" name="decision" value="rejected" class="reject">Keep both, skip</button>
+</form>
+
+<p style="margin-top:2rem;"><a href="{{ url_for('summary') }}">View summary</a></p>
+{% endblock %}

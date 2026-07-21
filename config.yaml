@@ -1,0 +1,13 @@
+# Path to your Google Photos Takeout export directory.
+# Download from https://takeout.google.com/ and extract the zip here.
+takeout_path: ~/Downloads/Takeout/Google Photos
+
+# Perceptual hash Hamming distance threshold for declaring two photos duplicates.
+# 0 = exact hash match only. 5 is a good default (allows minor compression artefacts).
+# Raise to 10 if you want to catch more aggressive edits/crops.
+hash_distance_threshold: 5
+
+# Which photo to flag as the keeper when a duplicate pair is found.
+# "higher_resolution" — keep whichever has more pixels (ties broken by earlier timestamp)
+# "earlier_timestamp"  — always keep the older file regardless of resolution
+keeper_rule: higher_resolution

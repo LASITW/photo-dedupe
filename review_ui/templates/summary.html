@@ -1,0 +1,27 @@
+{% extends "_base.html" %}
+{% block body %}
+<h1>Review summary</h1>
+<p class="progress">{{ counts.approved }} approved &middot; {{ counts.rejected }} rejected &middot; {{ counts.pending }} pending &middot; {{ counts.total }} total</p>
+
+<h2 style="font-size:1rem;">Approved for deletion ({{ approved|length }})</h2>
+<table>
+  <tr><th>Filename</th><th>Date</th><th>Reviewed at</th></tr>
+  {% for a in approved %}
+  <tr><td>{{ a.google_file_path }}</td><td>{{ a.google_source_id }}</td><td>{{ a.reviewed_at }}</td></tr>
+  {% endfor %}
+</table>
+
+<h2 style="font-size:1rem; margin-top:1.5rem;">Rejected / kept ({{ rejected|length }})</h2>
+<table>
+  <tr><th>Filename</th><th>Reviewed at</th></tr>
+  {% for r in rejected %}
+  <tr><td>{{ r.google_file_path }}</td><td>{{ r.reviewed_at }}</td></tr>
+  {% endfor %}
+</table>
+
+{% if counts.pending == 0 %}
+<p style="margin-top:2rem;">Review complete.</p>
+{% else %}
+<p style="margin-top:2rem;"><a href="{{ url_for('index') }}">Continue reviewing ({{ counts.pending }} left)</a></p>
+{% endif %}
+{% endblock %}
