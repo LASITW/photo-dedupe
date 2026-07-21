@@ -1,0 +1,7 @@
+{% extends "_base.html" %}
+{% block body %}
+<h1>All reviewed</h1>
+<p class="progress">{{ counts.approved }} approved &middot; {{ counts.rejected }} rejected &middot; {{ counts.total }} total</p>
+<p>{{ counts.approved }} item(s) are approved for deletion from Google Photos. Nothing has been deleted yet &mdash; approvals are just saved to <code>data/deletion_decisions.json</code>.</p>
+<p><a href="{{ url_for('summary') }}">View summary</a></p>
+{% endblock %}
