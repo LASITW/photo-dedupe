@@ -1,4 +1,4 @@
-#!/Users/noelsaji/Desktop/PROJECTS/photo-dedupe/.venv/bin/python
+#!/Users/noelsaji/Desktop/PROJECTS/photo-dedupe/.venv/bin/python3.11
 from __future__ import absolute_import, division, print_function
 
 from PIL import Image

@@ -1,6 +1,6 @@
 # Path to your Google Photos Takeout export directory.
 # Download from https://takeout.google.com/ and extract the zip here.
-takeout_path: ~/Downloads/Takeout/Google Photos
+takeout_path: ~/Desktop/takeout/
 
 # Perceptual hash Hamming distance threshold for declaring two photos duplicates.
 # 0 = exact hash match only. 5 is a good default (allows minor compression artefacts).
