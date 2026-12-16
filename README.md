@@ -8,13 +8,53 @@ Find duplicate photos between your **Apple Photos library** and a **Google Photo
 
 ## How it works
 
-```
-Apple Photos library   ──► apple_scanner  ──► data/apple_index.json  ──┐
-                                                                         ├──► crosscheck ──► data/report.json
-Google Takeout export  ──► google_scanner ──► data/google_index.json ──┘
+```mermaid
+flowchart LR
+    subgraph Sources
+        A[Apple Photos library\nlocal originals +\ncached iCloud previews]
+        B[Google Takeout export\nGoogle Photos]
+    end
+
+    subgraph "Stage 1-2 — Scan"
+        A -->|"osxphotos + pHash\n(HEIC via pillow-heif)"| AI[data/apple_index.json]
+        B -->|"pHash\n(HEIC via pillow-heif)"| GI[data/google_index.json]
+    end
+
+    subgraph "Stage 3 — Cross-check"
+        AI --> CC[crosscheck.compare\nmulti-index hash bucketing\n+ exact Hamming distance]
+        GI --> CC
+        CC --> R[data/report.json\nmatched pairs + suggested keeper]
+    end
+
+    subgraph "Stage 4 — Prepare"
+        R --> P[cloud_delete.prepare\nsplit candidates vs skipped]
+        P --> DC[data/deletion_candidates.json]
+    end
+
+    subgraph "Stage 5 — Review"
+        DC --> UI[review_ui\nlocal Flask app\napprove/reject each pair]
+        UI --> DD[data/deletion_decisions.json]
+    end
+
+    DD -.->|manual, guided by you| M[(photos.google.com\nactual deletion)]
 ```
 
-Each scanner walks its source, computes a perceptual hash (pHash) for every image, and writes a JSON index of `PhotoRecord` objects. The crosscheck stage loads both ~indexes~ and finds pairs whose hashes are within a configurable Hamming distance.
+Each scanner walks its source, computes a perceptual hash (pHash) for every image, and writes a JSON index of `PhotoRecord` objects — including iCloud-optimized Apple photos, hashed from Photos.app's locally cached preview so nothing needs to be downloaded from iCloud first (the true resolution is still pulled from the Photos database, so the resolution-based keeper rule stays accurate). The crosscheck stage loads both indexes and finds pairs whose hashes are within a configurable Hamming distance. Nothing after Stage 3 modifies your libraries — Stage 5 only records your approve/reject decisions; actual deletion always happens manually, by you, in the real Google Photos UI.
+
+---
+
+## Why Hamming distance?
+
+A perceptual hash (pHash) doesn't try to identify an image exactly — it summarizes what an image *looks like* as a fixed-length bit string (64 bits here), such that visually similar images produce similar bit strings. Two photos that are pixel-for-pixel identical will usually hash to the same 64 bits, but two photos that are the *same shot* saved through different pipelines — Apple's HEIC export vs. Google's re-encoded JPEG, one resized, one recompressed, one with slightly different EXIF-driven rotation — will not hash to exactly the same bits. They'll hash to *close* bits.
+
+**Hamming distance** — the number of bit positions where two equal-length bit strings differ — is the natural way to measure "how close." Comparing hashes with `==` would only catch byte-for-byte identical files (the same problem a plain checksum already solves, badly, since two copies re-encoded differently never checksum-match even when they're visibly the same photo). Comparing with Hamming distance lets the tool say "these two hashes differ in only 3 of 64 bits — almost certainly the same photo, just re-encoded" instead of missing it entirely.
+
+The `hash_distance_threshold` in `config.yaml` is the dial on that tolerance:
+- **0** — exact hash match only (misses any compression/edit differences)
+- **5** (default) — tolerates minor recompression/resizing artifacts, low false-positive risk
+- **10+** — catches more aggressive edits/crops, but starts risking false positives (two *different* but visually similar photos, e.g. near-identical burst shots, matching by coincidence)
+
+This is also why the crosscheck stage can't just do an exact-match dictionary lookup the way you would for file checksums — it has to search for hashes *within a bit-distance*, which is a fundamentally different (and more expensive) problem than exact lookup. That's what the multi-index hash bucketing in `crosscheck/compare.py` is for: it splits each hash into `threshold + 1` chunks and buckets by exact chunk value, so — by the pigeonhole principle — any pair within the Hamming distance threshold is guaranteed to share at least one exact chunk, letting the search stay fast without silently missing true matches.
 
 ---
 
