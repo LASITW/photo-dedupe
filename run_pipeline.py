@@ -52,6 +52,10 @@ def main() -> None:
         default=cfg.get("keeper_rule", "higher_resolution"),
     )
     parser.add_argument("--skip-apple", action="store_true", help="Reuse existing data/apple_index.json")
+    parser.add_argument(
+        "--skip-cloud", action="store_true",
+        help="Skip iCloud-optimized Apple photos with no local original entirely (don't hash cached previews)",
+    )
     parser.add_argument("--skip-google", action="store_true", help="Reuse existing data/google_index.json")
     parser.add_argument("--serve", action="store_true", help="Launch the review UI when the pipeline finishes")
     args = parser.parse_args()
@@ -63,7 +67,7 @@ def main() -> None:
         logger.info("Skipping Apple scan, reusing %s", APPLE_INDEX)
     else:
         logger.info("[1/4] Scanning Apple Photos library...")
-        apple_records = apple_scan.scan(db_path=args.db)
+        apple_records = apple_scan.scan(db_path=args.db, skip_cloud=args.skip_cloud)
         write_index(apple_records, APPLE_INDEX)
         logger.info("Wrote %d Apple records to %s", len(apple_records), APPLE_INDEX)
 

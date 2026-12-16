@@ -16,8 +16,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import imagehash
+import pillow_heif
 import yaml
 from PIL import Image
+
+pillow_heif.register_heif_opener()
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 

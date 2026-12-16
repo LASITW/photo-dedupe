@@ -17,6 +17,7 @@ class PhotoRecord:
     height: int
     file_size: int       # bytes
     phash: str           # 16-char hex perceptual hash
+    from_preview: bool = False   # True if phash/file_size came from a cached preview, not the full original
 
 
 def write_index(records: list[PhotoRecord], path: Path) -> None:
