@@ -43,6 +43,7 @@ def build_candidates(matches: list[dict]) -> tuple[list[dict], list[dict]]:
             "google_timestamp": m["google_timestamp"],
             "google_date": date,
             "google_resolution": m["google_resolution"],
+            "google_url": m.get("google_url"),
             "apple_file_path": m["apple_file_path"],
             "apple_timestamp": m["apple_timestamp"],
             "apple_resolution": m["apple_resolution"],

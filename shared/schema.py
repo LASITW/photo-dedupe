@@ -18,6 +18,7 @@ class PhotoRecord:
     file_size: int       # bytes
     phash: str           # 16-char hex perceptual hash
     from_preview: bool = False   # True if phash/file_size came from a cached preview, not the full original
+    source_url: Optional[str] = None   # direct web URL to the item (Google Takeout sidecars only)
 
 
 def write_index(records: list[PhotoRecord], path: Path) -> None:

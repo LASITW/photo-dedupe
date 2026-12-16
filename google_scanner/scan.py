@@ -11,6 +11,7 @@ import argparse
 import json
 import logging
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -33,14 +34,41 @@ OUTPUT_PATH = Path(__file__).resolve().parents[1] / "data" / "google_index.json"
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "config.yaml"
 
 
+_COLLISION_SUFFIX = re.compile(r"^(?P<base>.*)\((?P<n>\d+)\)$")
+
+
+def _sidecar_candidates(image_path: Path) -> list[Path]:
+    """
+    Google Takeout sidecar naming has shifted over time and has a quirky
+    collision scheme. For "IMG_0806(1).JPG" the sidecar is NOT
+    "IMG_0806(1).JPG.supplemental-metadata.json" — Google strips the "(1)"
+    from the base name and appends it after "supplemental-metadata" instead:
+    "IMG_0806.JPG.supplemental-metadata(1).json".
+    """
+    name = image_path.name
+    stem_match = _COLLISION_SUFFIX.match(image_path.stem)
+    if stem_match:
+        dedup_suffix = f"({stem_match.group('n')})"
+        base_name = stem_match.group("base") + image_path.suffix
+    else:
+        dedup_suffix = ""
+        base_name = name
+
+    return [
+        image_path.parent / f"{base_name}.supplemental-metadata{dedup_suffix}.json",
+        image_path.parent / f"{name}.supplemental-metadata.json",  # no collision suffix on either side
+        image_path.parent / f"{name}.json",  # legacy Takeout format
+    ]
+
+
 def _load_sidecar(image_path: Path) -> dict:
     """Return parsed sidecar JSON for image_path, or {} if not found."""
-    sidecar = image_path.parent / (image_path.name + ".json")
-    if sidecar.exists():
-        try:
-            return json.loads(sidecar.read_text())
-        except json.JSONDecodeError:
-            pass
+    for sidecar in _sidecar_candidates(image_path):
+        if sidecar.exists():
+            try:
+                return json.loads(sidecar.read_text())
+            except json.JSONDecodeError:
+                continue
     return {}
 
 
@@ -90,6 +118,7 @@ def scan(takeout_dir: str | Path) -> list[PhotoRecord]:
             meta = _load_sidecar(path)
             ts = _parse_timestamp(meta)
             gps = _parse_gps(meta)
+            url = meta.get("url")
             source_id = str(path.relative_to(root))
 
             record = PhotoRecord(
@@ -102,6 +131,7 @@ def scan(takeout_dir: str | Path) -> list[PhotoRecord]:
                 height=height,
                 file_size=path.stat().st_size,
                 phash=ph,
+                source_url=url,
             )
             records.append(record)
 

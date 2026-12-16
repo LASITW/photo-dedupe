@@ -127,6 +127,7 @@ def find_duplicates(
                     "google_file_path": g.file_path,
                     "google_timestamp": g.timestamp,
                     "google_resolution": f"{g.width}x{g.height}",
+                    "google_url": g.source_url,
                     "hamming_distance": dist,
                     "suggested_keeper_source_id": keeper_id,
                     "suggested_keeper_source": "apple" if keeper_id == a.source_id else "google",
