@@ -43,6 +43,10 @@ HASH_A8 = "00000000000000ff"
 HASH_A16 = "000000000000ffff"
 # Completely different hash
 HASH_B = "ffffffffffffffff"
+# Differs from A by 1 bit, but the flipped bit is the MSB of the top byte:
+# numeric prefix jumps from 0x00 to 0x80, which a naive "prefix +/- 1" bucket
+# search would treat as unrelated even though the true Hamming distance is 1.
+HASH_A_MSB_FLIP = "8000000000000000"
 
 
 # ---------------------------------------------------------------------------
@@ -96,6 +100,16 @@ def test_multiple_matches_sorted_by_distance():
     matches = find_duplicates(apple, google, threshold=10)
     distances = [m["hamming_distance"] for m in matches]
     assert distances == sorted(distances), "matches must be sorted by ascending distance"
+
+
+def test_near_match_with_top_bit_flip_not_missed():
+    # Regression test: a single bit flip at the top of the hash must still be
+    # found even though it makes the hex prefix jump from 0x00 to 0x80.
+    apple = [_record("apple", "a1", HASH_A)]
+    google = [_record("google", "g1", HASH_A_MSB_FLIP)]
+    matches = find_duplicates(apple, google, threshold=5)
+    assert len(matches) == 1
+    assert matches[0]["hamming_distance"] == 1
 
 
 def test_empty_inputs():

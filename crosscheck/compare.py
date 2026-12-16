@@ -33,12 +33,25 @@ REPORT_PATH = Path(__file__).resolve().parents[1] / "data" / "report.json"
 CONFIG_PATH = Path(__file__).resolve().parents[1] / "config.yaml"
 
 DEFAULT_THRESHOLD = 5
-# Bucket by first N hex chars of phash; 2 chars = 256 buckets
-BUCKET_PREFIX_LEN = 2
+HASH_BITS = 64  # imagehash.phash default hash_size=8 -> 8x8 = 64-bit hash
 
 
 def _phash_obj(hex_str: str) -> imagehash.ImageHash:
     return imagehash.hex_to_hash(hex_str)
+
+
+def _chunk_values(hash_int: int, num_chunks: int) -> list[int]:
+    """Split a HASH_BITS-bit int into num_chunks (near-)equal bit chunks, MSB first."""
+    base = HASH_BITS // num_chunks
+    extra = HASH_BITS % num_chunks
+    values = []
+    shift = HASH_BITS
+    for i in range(num_chunks):
+        width = base + (1 if i < extra else 0)
+        shift -= width
+        mask = (1 << width) - 1
+        values.append((hash_int >> shift) & mask)
+    return values
 
 
 def _pixel_count(r: PhotoRecord) -> int:
@@ -71,34 +84,36 @@ def find_duplicates(
     """
     Return list of match dicts sorted by ascending hamming distance.
 
-    Buckets apple records by phash prefix to avoid O(n*m) full comparison.
-    Within each bucket, do exact Hamming distance check.
+    Uses multi-index hashing to avoid full O(n*m) comparison: each 64-bit
+    hash is split into (threshold + 1) chunks, bucketed by exact chunk value.
+    By pigeonhole, any pair with total Hamming distance <= threshold must
+    match exactly in at least one chunk, so scanning the union of a query's
+    chunk-buckets is guaranteed not to miss a true match (unlike a numeric
+    "prefix +/- 1" heuristic, which can miss single-bit-flip matches whose
+    prefix jumps by more than 1, e.g. 0x00 vs 0x80).
     """
-    # Build bucket map for apple records
-    buckets: dict[str, list[PhotoRecord]] = defaultdict(list)
-    for r in apple:
-        prefix = r.phash[:BUCKET_PREFIX_LEN]
-        buckets[prefix].append(r)
+    num_chunks = max(1, min(threshold + 1, HASH_BITS))
 
-    # Also add adjacent prefixes for boundary cases:
-    # For each google record we'll query its own prefix plus neighbors.
-    # Simple approach: also index apple by their full hash for fast lookup,
-    # but keep bucket pruning as the first-pass filter.
+    # Build per-chunk bucket maps for apple records: chunk_index -> {chunk_value: [records]}
+    chunk_buckets: list[dict[int, list[PhotoRecord]]] = [defaultdict(list) for _ in range(num_chunks)]
+    apple_hash_int: dict[str, int] = {}
+    for r in apple:
+        h = int(r.phash, 16)
+        apple_hash_int[r.source_id] = h
+        for i, v in enumerate(_chunk_values(h, num_chunks)):
+            chunk_buckets[i][v].append(r)
 
     matches = []
     for g in google:
+        g_hash_int = int(g.phash, 16)
         g_hash = _phash_obj(g.phash)
-        g_prefix = g.phash[:BUCKET_PREFIX_LEN]
 
-        # Collect candidate apple records from the same bucket
-        # and the two adjacent hex buckets (handles prefix boundary drift)
-        candidates: list[PhotoRecord] = []
-        prefix_val = int(g_prefix, 16)
-        for delta in (-1, 0, 1):
-            neighbor = format((prefix_val + delta) % (16 ** BUCKET_PREFIX_LEN), f"0{BUCKET_PREFIX_LEN}x")
-            candidates.extend(buckets.get(neighbor, []))
+        candidates: dict[str, PhotoRecord] = {}
+        for i, v in enumerate(_chunk_values(g_hash_int, num_chunks)):
+            for a in chunk_buckets[i].get(v, []):
+                candidates[a.source_id] = a
 
-        for a in candidates:
+        for a in candidates.values():
             a_hash = _phash_obj(a.phash)
             dist = int(g_hash - a_hash)
             if dist <= threshold:
